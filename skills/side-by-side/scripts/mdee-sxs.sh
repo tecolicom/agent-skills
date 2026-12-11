@@ -134,7 +134,7 @@ cm_join() {
 }
 if [[ $method == sdif ]]; then
     out=$(cm_join "$left" "$right" |
-          ANSICOLOR_NO_RESET_EL=1 sdif -V --no-filename --no-cdif --mark=no --margin=2 -W $(( pane * 2 )) \
+          ANSICOLOR_NO_RESET_EL=1 sdif -V --no-filename --no-cdif --mark=no --margin=6 --runin=4 --runout=4 -W $(( pane * 2 )) \
               --cm "OTEXT=${SXS_LEFT_COLOR:-#9CC4E4},NTEXT=${SXS_RIGHT_COLOR:-#E0B48C}" 2>>"$log" |
           perl -pe 's/\e\[\d*K//g')
     if [[ $out ]]; then

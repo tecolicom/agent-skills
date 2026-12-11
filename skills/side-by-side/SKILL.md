@@ -104,7 +104,8 @@ unset NUP_OPTS SDIFOPTS CDIFOPTS       # not covered by the variable
 `GETOPTEX_NO_USER_SETTINGS` takes program names too
 (`GETOPTEX_NO_USER_SETTINGS=nup`); mdee itself sets it so for the nup it
 runs.  The recipes below assume these settings, and set the options
-the layout needs (`--margin` for sdif, `-C 2` for mdee) themselves.
+the layout needs (`--margin`, `--runin` and `--runout` for sdif,
+`-C 2` for mdee) themselves.
 
 ## Recipes (all verified)
 
@@ -136,8 +137,9 @@ Headings, emphasis, code blocks and tables are colored and formatted
 (tables are fitted to the pane width), then the two files are laid out
 one per pane.  `-C 2` makes the two panes: without it mdee counts the
 panes as the width divided by the pane width (85), so below 170
-columns the files come one after the other.  `-m dark|light` picks the theme when the terminal
-background cannot be detected (no tty, e.g. in a hook).  `-P N` sets
+columns the files come one after the other.  `-m dark|light` picks the
+theme when the terminal background cannot be detected (no tty, e.g. in
+a hook).  `-P N` sets
 the page height; the default is the terminal height.
 
 ### Block-aligned: conflict markers + `sdif -V`
@@ -187,15 +189,22 @@ cm_join() {
             print "<<<<<<< LEFT\n", $l[$i] // "", "\n=======\n", $r[$i] // "", "\n>>>>>>> RIGHT\n";
         }' "$1" "$2"
 }
-cm_join en.md ja.md | sdif -V --no-filename --no-tc --no-cdif --mark=no --margin=2 -W "$(tput cols)"
+cm_join en.md ja.md | sdif -V --no-filename --no-tc --no-cdif --mark=no --margin=6 --runin=4 --runout=4 -W "$(tput cols)"
 ```
 
 - `--no-cdif`, `--no-tc`: no word-level diff marking and no text
   coloring; the two sides are different languages, so a diff between
   them means nothing.  Drop `--no-tc` to keep sdif's side coloring
 - `--mark=no`: no `-+`/`..` change-mark columns
-- `--margin=2`: two empty columns at the right of each side; without
-  it the left text runs into the right one
+- `--margin=6 --runin=4 --runout=4`: room at the right of each side.
+  sdif folds with kinsoku only within the margin: with the default
+  `--margin=0` a closing `、` or `。` starts a line, and the left text
+  runs into the right one.  `--runin`/`--runout` is the part of the
+  margin that hanging or carried characters may take; 4, two
+  full-width characters, suits Japanese, where a long vowel mark or a
+  small kana is often followed by `。` (`サーバー。`), and neither may
+  start a line.  `margin - runin` columns, here 2, always stay empty
+  between the columns
 - `-W`: total width (both columns plus the gutter)
 - Blocks must correspond one to one.  Pairing is by position only: if
   one side has an extra paragraph, every block after it is paired with
@@ -219,7 +228,7 @@ and `--style=diff` turns the pairs into diff output that sdif lays out:
 
 ```sh
 cdif --lxl --style=diff --limit length=1 pairs.txt |
-  sdif --no-cdif --no-tc --no-filename --no-command --mark=no --margin=2 -W "$(tput cols)"
+  sdif --no-cdif --no-tc --no-filename --no-command --mark=no --margin=6 --runin=4 --runout=4 -W "$(tput cols)"
 ```
 
 - `--limit length=1` makes cdif skip the word-by-word comparison (it
@@ -251,7 +260,7 @@ everything but mdee's Markdown highlighting they carry little.
 ```sh
 NO_COLOR=1 ansicolumn -V -w 160 --boundary=word --linebreak=all left.md right.md   # boxed panes
 NO_COLOR=1 nup -V --pane=2 --no-pager --no-page-number left.md right.md -w 160 --no-filename
-cm_join left.md right.md | sdif -V --no-filename --no-cdif --mark=no --margin=2 --no-color -W 160
+cm_join left.md right.md | sdif -V --no-filename --no-cdif --mark=no --margin=6 --runin=4 --runout=4 --no-color -W 160
 ```
 
 - `NO_COLOR=1` turns the colors off in ansicolumn and nup; sdif takes
@@ -394,8 +403,8 @@ What the script does, and why (each point cost an experiment):
   (mdee and nup).
 - The file name label is hidden with `--no-filename` (mdee 1.11) and
   nup's with `--no-filename` after the file names; sdif runs with
-  `--no-cdif --mark=no --margin=2` and `--cm OTEXT=...,NTEXT=...` (no
-  backgrounds).
+  `--no-cdif --mark=no --margin=6 --runin=4 --runout=4` and
+  `--cm OTEXT=...,NTEXT=...` (no backgrounds).
 - The tools run without the user's settings
   (`GETOPTEX_NO_USER_SETTINGS=1`, `NUP_OPTS` and the like unset; see
   [User settings](#user-settings)), and mdee with `-C 2`.
@@ -411,8 +420,8 @@ With the [user settings](#user-settings) off:
 ```sh
 ansicolumn -V -w 160 --boundary=word --linebreak=all a.md b.md | head -3   # two boxes, 160 columns
 mdee -V -C 2 -w 160 --no-pager a.md b.md | head -3
-cm_join a.md b.md | sdif -V --no-filename --no-tc --no-cdif --mark=no --margin=2 -W 160 | head -3   # cm_join from above
-paste -d '\n' a.md b.md | cdif --lxl --style=diff --limit length=1 | sdif --no-cdif --no-tc --no-filename --no-command --mark=no --margin=2 -W 160 | head -3
+cm_join a.md b.md | sdif -V --no-filename --no-tc --no-cdif --mark=no --margin=6 --runin=4 --runout=4 -W 160 | head -3   # cm_join from above
+paste -d '\n' a.md b.md | cdif --lxl --style=diff --limit length=1 | sdif --no-cdif --no-tc --no-filename --no-command --mark=no --margin=6 --runin=4 --runout=4 -W 160 | head -3
 ```
 
 For the hook, feed it one final batch and check the width and that no
