@@ -18,7 +18,7 @@ stay aligned whatever the script.
 
 | Where the pair is shown | Do this |
 |---|---|
-| A terminal | `mdee -V -w "$(tput cols)" left.md right.md` (Markdown), or `ansicolumn -V -w "$(tput cols)" left.md right.md` (plain text) |
+| A terminal | `mdee -V -w "$(tput cols)" left.md right.md` (Markdown), or `ansicolumn -V -w "$(tput cols)" --boundary=word --linebreak=all left.md right.md` (plain text) |
 | A Claude Code reply, with the hook set up | start the reply with `<!-- sxs -->`, then left text, `<!-- sxs -->`, right text ([below](#inside-a-claude-code-reply-in-color-the-messagedisplay-hook)) |
 | A reply in any other agent UI (or Claude Code without the hook) | run one of the commands with `NO_COLOR=1` and paste the output into a `~~~text` block ([below](#inside-a-reply-with-any-agent-plain-text-in-a-code-block)); for a few short pairs, a Markdown table |
 
@@ -62,7 +62,7 @@ dozo (the dozo skill) has ansicolumn, mdee, nup, sdif and cdif:
 
 ```sh
 dozo -B -q -D -E TERM env HOME=/tmp mdee -V -w "$(tput cols)" --no-pager left.md right.md
-dozo -B -q -D env HOME=/tmp ansicolumn -V -w "$(tput cols)" left.md right.md
+dozo -B -q -D env HOME=/tmp ansicolumn -V -w "$(tput cols)" --boundary=word --linebreak=all left.md right.md
 ```
 
 - `HOME=/tmp` keeps the image's own settings out (its `~/.ansicolumnrc`
@@ -91,13 +91,21 @@ indented and the code fence has margins); see the hook section.
 ### Plain text: `ansicolumn -V`
 
 ```sh
-ansicolumn -V -w "$(tput cols)" left.md right.md        # one pane per file, boxed
-ansicolumn -V -H -w "$(tput cols)" left.md right.md     # with file name headers
+ansicolumn -V -w "$(tput cols)" --boundary=word --linebreak=all left.md right.md     # one pane per file, boxed
+ansicolumn -V -H -w "$(tput cols)" --boundary=word --linebreak=all left.md right.md  # with file name headers
 ```
 
-Lines are folded to the pane width with kinsoku; the panes are drawn
-with box characters.  Nothing is interpreted: Markdown comes out as
-Markdown.
+Lines are folded to the pane width and the panes are drawn with box
+characters.  Nothing is interpreted: Markdown comes out as Markdown.
+
+- `--boundary=word --linebreak=all` are needed: without them
+  ansicolumn cuts at the exact pane width, inside English words
+  (`actions-install-and-archiv` / `e`), and applies no kinsoku.  They
+  are what `ansifold -s` means; nup and mdee already fold at word
+  boundaries
+- A personal `~/.config/ansicolumn/ansicolumnrc` may add options
+  (file name headers, `~` fill lines); run with `HOME=/tmp` to see the
+  plain output
 
 ### Markdown: `mdee -V`
 
@@ -220,7 +228,7 @@ code blocks in a monospace font; only the colors are lost, and for
 everything but mdee's Markdown highlighting they carry little.
 
 ```sh
-NO_COLOR=1 ansicolumn -V -w 160 left.md right.md               # boxed panes
+NO_COLOR=1 ansicolumn -V -w 160 --boundary=word --linebreak=all left.md right.md   # boxed panes
 NO_COLOR=1 nup -V --pane=2 --no-pager --no-page-number left.md right.md -w 160 --no-filename
 cm_join left.md right.md | sdif -V --no-filename --no-cdif --mark=no --no-color -W 160
 ```
@@ -373,7 +381,7 @@ What the script does, and why (each point cost an experiment):
 ## Verify
 
 ```sh
-ansicolumn -V -w 160 a.md b.md | head -3            # two boxes, 160 columns
+ansicolumn -V -w 160 --boundary=word --linebreak=all a.md b.md | head -3   # two boxes, 160 columns
 mdee -V -w 160 --no-pager a.md b.md | head -3
 cm_join a.md b.md | sdif -V --no-filename --no-tc --no-cdif --mark=no -W 160 | head -3   # cm_join from above
 paste -d '\n' a.md b.md | cdif --lxl --style=diff --limit length=1 | sdif --no-cdif --no-tc --no-filename --no-command --mark=no -W 160 | head -3
