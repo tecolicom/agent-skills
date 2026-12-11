@@ -18,11 +18,12 @@ stay aligned whatever the script.
 
 | Where the pair is shown | Do this |
 |---|---|
-| A terminal | `mdee -V -w "$(tput cols)" left.md right.md` (Markdown), or `ansicolumn -V -w "$(tput cols)" --boundary=word --linebreak=all left.md right.md` (plain text) |
+| A terminal | `mdee -V -C 2 -w "$(tput cols)" left.md right.md` (Markdown), or `ansicolumn -V -w "$(tput cols)" --boundary=word --linebreak=all left.md right.md` (plain text) |
 | A Claude Code reply, with the hook set up | start the reply with `<!-- sxs -->`, then left text, `<!-- sxs -->`, right text ([below](#inside-a-claude-code-reply-in-color-the-messagedisplay-hook)) |
 | A reply in any other agent UI (or Claude Code without the hook) | run one of the commands with `NO_COLOR=1` and paste the output into a `~~~text` block ([below](#inside-a-reply-with-any-agent-plain-text-in-a-code-block)); for a few short pairs, a Markdown table |
 
-The rest of this file explains the choices and their limits.
+Run them without the user's settings ([below](#user-settings)).  The
+rest of this file explains the choices and their limits.
 
 ## Choosing a method
 
@@ -61,7 +62,7 @@ If the tools are not installed but Docker is, the default image of
 dozo (the dozo skill) has ansicolumn, mdee, nup, sdif and cdif:
 
 ```sh
-dozo -B -q -D -E TERM env HOME=/tmp mdee -V -w "$(tput cols)" --no-pager left.md right.md
+dozo -B -q -D -E TERM env HOME=/tmp mdee -V -C 2 -w "$(tput cols)" --no-pager left.md right.md
 dozo -B -q -D env HOME=/tmp ansicolumn -V -w "$(tput cols)" --boundary=word --linebreak=all left.md right.md
 ```
 
@@ -86,6 +87,25 @@ width (`tput cols`), or less if the output goes somewhere narrower.
 Inside a Claude Code reply, at most `columns - 5` fits (the reply is
 indented and the code fence has margins); see the hook section.
 
+## User settings
+
+The tools read the user's startup files (`~/.ansicolumnrc`,
+`~/.config/nup/nuprc`, `~/.sdifrc`, ...) and environment variables
+(`NUP_OPTS`, `SDIFOPTS`, `CDIFOPTS`).  These change the layout: file
+name headers, fill lines, the gap between sdif columns, or nup's
+lateral mode (`NUP_OPTS=-L`), which ignores `-w`.  For output that
+looks as described here, run the commands without them:
+
+```sh
+export GETOPTEX_NO_USER_SETTINGS=1     # no startup file of any Getopt::EX program
+unset NUP_OPTS SDIFOPTS CDIFOPTS       # not covered by the variable
+```
+
+`GETOPTEX_NO_USER_SETTINGS` takes program names too
+(`GETOPTEX_NO_USER_SETTINGS=nup`); mdee itself sets it so for the nup it
+runs.  The recipes below assume these settings, and set the options
+the layout needs (`--margin` for sdif, `-C 2` for mdee) themselves.
+
 ## Recipes (all verified)
 
 ### Plain text: `ansicolumn -V`
@@ -103,21 +123,20 @@ characters.  Nothing is interpreted: Markdown comes out as Markdown.
   (`actions-install-and-archiv` / `e`), and applies no kinsoku.  They
   are what `ansifold -s` means; nup and mdee already fold at word
   boundaries
-- A personal `~/.config/ansicolumn/ansicolumnrc` may add options
-  (file name headers, `~` fill lines); run with `HOME=/tmp` to see the
-  plain output
 
 ### Markdown: `mdee -V`
 
 ```sh
-mdee -V -w "$(tput cols)" left.md right.md               # pager (less)
-mdee -V -w "$(tput cols)" --no-pager left.md right.md    # to stdout
-mdee -V -w 180 -m dark --no-pager --no-page-number left.md right.md
+mdee -V -C 2 -w "$(tput cols)" left.md right.md               # pager (less)
+mdee -V -C 2 -w "$(tput cols)" --no-pager left.md right.md    # to stdout
+mdee -V -C 2 -w 180 -m dark --no-pager --no-page-number left.md right.md
 ```
 
 Headings, emphasis, code blocks and tables are colored and formatted
 (tables are fitted to the pane width), then the two files are laid out
-one per pane.  `-m dark|light` picks the theme when the terminal
+one per pane.  `-C 2` makes the two panes: without it mdee counts the
+panes as the width divided by the pane width (85), so below 170
+columns the files come one after the other.  `-m dark|light` picks the theme when the terminal
 background cannot be detected (no tty, e.g. in a hook).  `-P N` sets
 the page height; the default is the terminal height.
 
@@ -168,13 +187,15 @@ cm_join() {
             print "<<<<<<< LEFT\n", $l[$i] // "", "\n=======\n", $r[$i] // "", "\n>>>>>>> RIGHT\n";
         }' "$1" "$2"
 }
-cm_join en.md ja.md | sdif -V --no-filename --no-tc --no-cdif --mark=no -W "$(tput cols)"
+cm_join en.md ja.md | sdif -V --no-filename --no-tc --no-cdif --mark=no --margin=2 -W "$(tput cols)"
 ```
 
 - `--no-cdif`, `--no-tc`: no word-level diff marking and no text
   coloring; the two sides are different languages, so a diff between
   them means nothing.  Drop `--no-tc` to keep sdif's side coloring
 - `--mark=no`: no `-+`/`..` change-mark columns
+- `--margin=2`: two empty columns at the right of each side; without
+  it the left text runs into the right one
 - `-W`: total width (both columns plus the gutter)
 - Blocks must correspond one to one.  Pairing is by position only: if
   one side has an extra paragraph, every block after it is paired with
@@ -198,7 +219,7 @@ and `--style=diff` turns the pairs into diff output that sdif lays out:
 
 ```sh
 cdif --lxl --style=diff --limit length=1 pairs.txt |
-  sdif --no-cdif --no-tc --no-filename --no-command --mark=no -W "$(tput cols)"
+  sdif --no-cdif --no-tc --no-filename --no-command --mark=no --margin=2 -W "$(tput cols)"
 ```
 
 - `--limit length=1` makes cdif skip the word-by-word comparison (it
@@ -230,11 +251,12 @@ everything but mdee's Markdown highlighting they carry little.
 ```sh
 NO_COLOR=1 ansicolumn -V -w 160 --boundary=word --linebreak=all left.md right.md   # boxed panes
 NO_COLOR=1 nup -V --pane=2 --no-pager --no-page-number left.md right.md -w 160 --no-filename
-cm_join left.md right.md | sdif -V --no-filename --no-cdif --mark=no --no-color -W 160
+cm_join left.md right.md | sdif -V --no-filename --no-cdif --mark=no --margin=2 --no-color -W 160
 ```
 
-- `NO_COLOR=1` turns the colors off in ansicolumn and nup; sdif and
-  cdif take `--no-color`.  If a tool leaves escape sequences anyway,
+- `NO_COLOR=1` turns the colors off in ansicolumn and nup; sdif takes
+  `--no-color`, cdif `--no-tc` (its `--no-color` leaves the text
+  colors).  If a tool leaves escape sequences anyway,
   `perl -pe 's/\e\[[\d;]*[mK]//g'` removes them
 - Fence the output with `~~~text` rather than backticks: the text may
   itself contain ``` lines (code blocks in the source), and a tilde
@@ -372,7 +394,11 @@ What the script does, and why (each point cost an experiment):
   (mdee and nup).
 - The file name label is hidden with `--no-filename` (mdee 1.11) and
   nup's with `--no-filename` after the file names; sdif runs with
-  `--no-cdif --mark=no` and `--cm OTEXT=...,NTEXT=...` (no backgrounds).
+  `--no-cdif --mark=no --margin=2` and `--cm OTEXT=...,NTEXT=...` (no
+  backgrounds).
+- The tools run without the user's settings
+  (`GETOPTEX_NO_USER_SETTINGS=1`, `NUP_OPTS` and the like unset; see
+  [User settings](#user-settings)), and mdee with `-C 2`.
 - If mdee fails, the plain Markdown is shown instead; a reply cancelled
   before its final batch shows nothing (its parts are swept after ten
   minutes).
@@ -380,11 +406,13 @@ What the script does, and why (each point cost an experiment):
 
 ## Verify
 
+With the [user settings](#user-settings) off:
+
 ```sh
 ansicolumn -V -w 160 --boundary=word --linebreak=all a.md b.md | head -3   # two boxes, 160 columns
-mdee -V -w 160 --no-pager a.md b.md | head -3
-cm_join a.md b.md | sdif -V --no-filename --no-tc --no-cdif --mark=no -W 160 | head -3   # cm_join from above
-paste -d '\n' a.md b.md | cdif --lxl --style=diff --limit length=1 | sdif --no-cdif --no-tc --no-filename --no-command --mark=no -W 160 | head -3
+mdee -V -C 2 -w 160 --no-pager a.md b.md | head -3
+cm_join a.md b.md | sdif -V --no-filename --no-tc --no-cdif --mark=no --margin=2 -W 160 | head -3   # cm_join from above
+paste -d '\n' a.md b.md | cdif --lxl --style=diff --limit length=1 | sdif --no-cdif --no-tc --no-filename --no-command --mark=no --margin=2 -W 160 | head -3
 ```
 
 For the hook, feed it one final batch and check the width and that no

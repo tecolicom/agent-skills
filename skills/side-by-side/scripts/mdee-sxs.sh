@@ -34,6 +34,11 @@ pane=${SXS_PANE_WIDTH:-80}
 mode=${SXS_MODE:-dark}
 mdee=${SXS_MDEE:-mdee}
 
+# no settings of the user: they change the layout (nup's NUP_OPTS=-L
+# ignores -w, sdif's margin, file name headers)
+export GETOPTEX_NO_USER_SETTINGS=1
+unset NUP_OPTS SDIFOPTS CDIFOPTS
+
 input=$(cat)
 msg=$(jq -r .message_id <<<"$input") || exit 0
 final=$(jq -r .final <<<"$input")
@@ -129,7 +134,7 @@ cm_join() {
 }
 if [[ $method == sdif ]]; then
     out=$(cm_join "$left" "$right" |
-          ANSICOLOR_NO_RESET_EL=1 sdif -V --no-filename --no-cdif --mark=no -W $(( pane * 2 )) \
+          ANSICOLOR_NO_RESET_EL=1 sdif -V --no-filename --no-cdif --mark=no --margin=2 -W $(( pane * 2 )) \
               --cm "OTEXT=${SXS_LEFT_COLOR:-#9CC4E4},NTEXT=${SXS_RIGHT_COLOR:-#E0B48C}" 2>>"$log" |
           perl -pe 's/\e\[\d*K//g')
     if [[ $out ]]; then
@@ -148,7 +153,7 @@ panes() {
         env -u LINES -u COLUMNS ANSICOLOR_NO_RESET_EL=1 \
             nup -V --pane=2 --no-pager --no-page-number -P "$1" "$left" "$right" -w $(( pane * 2 )) --no-filename </dev/null 2>>"$log"
     else
-        run_mdee -V -w $(( pane * 2 )) -P "$1" --no-pager --no-page-number "$left" "$right"
+        run_mdee -V -C 2 -w $(( pane * 2 )) -P "$1" --no-pager --no-page-number "$left" "$right"
     fi
 }
 n=0
